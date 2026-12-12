@@ -9,6 +9,17 @@
         "--default-space",
         "team"
       ]
+    },
+    "maus-wiki-reader": {
+      "command": "node",
+      "args": [
+        "/opt/maus-wiki/dist/src/index.js",
+        "--root",
+        "/var/lib/maus-wiki",
+        "--default-space",
+        "team",
+        "--read-only"
+      ]
     }
   }
 }
