@@ -58,7 +58,7 @@ export function createWikiServer(cfg: WikiConfig): McpServer {
     {
       title: 'Search the wiki',
       description:
-        'Full-text search (SQLite FTS5) over page titles, descriptions, tags, bodies and source paths. Returns path, title, snippet, score and updated.',
+        'Full-text search (SQLite FTS5) over page titles, descriptions, tags, bodies and source paths. Searches wiki pages only by default; raw/ source text is included only when include_raw is true. Returns path, title, snippet, score and updated; searched_raw tells whether raw sources were searched.',
       inputSchema: {
         query: z.string().describe('Words to search for.'),
         space: spaceParam,
@@ -72,6 +72,7 @@ export function createWikiServer(cfg: WikiConfig): McpServer {
         return {
           space: resolved,
           query,
+          searched_raw: include_raw ?? false,
           hits: search(cfg, resolved, query, limit ?? 10, include_raw ?? false),
         };
       }),

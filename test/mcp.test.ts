@@ -126,8 +126,16 @@ describe.skipIf(!hasBuild)('MCP server over stdio', () => {
 
     const found = await call('wiki_search', { query: 'harbour' });
     expect(found.data.hits.map((hit: any) => hit.path)).toContain('wiki/ferry.md');
+    expect(found.data.searched_raw).toBe(false);
     const raw = await call('wiki_search', { query: 'specification', include_raw: true });
     expect(raw.data.hits.some((hit: any) => hit.kind === 'raw')).toBe(true);
+    expect(raw.data.searched_raw).toBe(true);
+
+    const sourcesList = await call('wiki_sources_list', {});
+    const specSource = sourcesList.data.sources.find((entry: any) => entry.path === 'raw/spec.txt');
+    expect(specSource.cited_by).toEqual(['wiki/ferry.md']);
+    const unusedSource = sourcesList.data.sources.find((entry: any) => entry.path === 'raw/meeting.md');
+    expect(unusedSource.cited_by).toContain('wiki/meeting.md');
 
     const read = await call('wiki_read', { path: 'ferry.md' });
     expect(read.data.sha).toMatch(/^[a-f0-9]{64}$/);

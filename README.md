@@ -13,8 +13,10 @@ provides real full-text search.
   per-page and per-space size limits.
 - **History.** Every write, patch, delete and revert creates a revision stored both in
   SQLite and as a JSON file under `.revisions/`. `wiki_revert` never erases history.
-- **Search.** SQLite FTS5 with bm25 ranking and snippets, plus source-path search and
-  optional raw-source search. Rebuildable from files with `wiki_index_rebuild`.
+- **Search.** SQLite FTS5 with bm25 ranking and snippets, plus source-path search.
+  `wiki_search` searches wiki pages only by default; raw-source text is searched
+  only with `include_raw`, and every response says which mode ran in `searched_raw`.
+  Rebuildable from files with `wiki_index_rebuild`.
 - **Lint.** Broken links, orphans, empty pages, duplicate titles, pages without a
   source, stale pages and contradiction candidates.
 
@@ -80,7 +82,7 @@ Options:
 | --- | --- |
 | `wiki_spaces_list` | List spaces with page counts, source counts and bytes. |
 | `wiki_space_create` | Create a space with `raw/`, `wiki/`, `index.md`, `log.md`, `AGENTS.md`. |
-| `wiki_search` | FTS5 search over titles, descriptions, tags, bodies and source paths; optional raw text. |
+| `wiki_search` | FTS5 search over titles, descriptions, tags, bodies and source paths. Pages only by default; raw text only with `include_raw`. Response carries `searched_raw`. |
 | `wiki_read` | Page, frontmatter, sha, backlinks and source records. |
 | `wiki_write` | Create or replace a page. `base_sha` required on update. |
 | `wiki_patch` | Replace `old_text` with `new_text`; `replace_all` for ambiguous matches. |
@@ -98,6 +100,10 @@ Options:
 
 `wiki_sources_list` returns each source with a `cited_by` array of wiki page
 paths, for example `"cited_by": ["wiki/ferry.md", "wiki/pricing.md"]`.
+
+`wiki_search` returns `{ space, query, searched_raw, hits }`. `searched_raw` is
+`false` unless `include_raw: true`, so a keeper can see that `raw/` was not
+searched.
 
 ## Page schema
 
@@ -167,14 +173,14 @@ tools, then run `npm rebuild better-sqlite3`.
 npm ci --include=dev     # if npm is configured with omit=dev / NODE_ENV=production
 npm run typecheck
 npm run build
-npm test                 # 30 tests: unit invariants + MCP stdio end-to-end
+npm test                 # 31 tests: unit invariants + MCP stdio end-to-end
 npm run scenario         # human-readable scenario against the built server
 ```
 
 The unit tests import `src/` directly, so they need no build. The MCP stdio
 end-to-end test needs `dist/src/index.js`; `npm test` fails with a clear message
 when the build is missing, unless `MAUS_WIKI_SKIP_MCP=1` is set to skip it on
-purpose. The suite is now 30 tests.
+purpose. The suite is now 31 tests.
 
 ## Security and limits
 
