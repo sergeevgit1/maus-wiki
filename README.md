@@ -164,12 +164,14 @@ tools, then run `npm rebuild better-sqlite3`.
 npm ci --include=dev     # if npm is configured with omit=dev / NODE_ENV=production
 npm run typecheck
 npm run build
-npm test                 # 29 tests: unit invariants + MCP stdio end-to-end
+npm test                 # 30 tests: unit invariants + MCP stdio end-to-end
 npm run scenario         # human-readable scenario against the built server
 ```
 
-The unit tests import `src/` directly, so `npm test` works without a build. The MCP
-end-to-end test is skipped when `dist/src/index.js` is absent.
+The unit tests import `src/` directly, so they need no build. The MCP stdio
+end-to-end test needs `dist/src/index.js`; `npm test` fails with a clear message
+when the build is missing, unless `MAUS_WIKI_SKIP_MCP=1` is set to skip it on
+purpose. The suite is now 30 tests.
 
 ## Security and limits
 

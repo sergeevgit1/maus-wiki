@@ -9,6 +9,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ENTRY = path.join(REPO_ROOT, 'dist', 'src', 'index.js');
 const hasBuild = fs.existsSync(ENTRY);
+if (!hasBuild && process.env.MAUS_WIKI_SKIP_MCP !== '1') {
+  throw new Error(
+    'MCP end-to-end test needs dist/src/index.js. Run `npm run build` first, or set MAUS_WIKI_SKIP_MCP=1 to skip it deliberately.',
+  );
+}
 
 interface ToolClient {
   client: Client;
