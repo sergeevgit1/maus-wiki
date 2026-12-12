@@ -120,9 +120,12 @@ describe.skipIf(!hasBuild)('read-only MCP server', () => {
   it('still advertises the full tool list', async () => {
     const tools = await ctx.client.listTools();
     const names = tools.tools.map((tool) => tool.name);
-    expect(names).toHaveLength(17);
+    expect(names).toHaveLength(20);
     expect(names).toContain('wiki_write');
     expect(names).toContain('wiki_read');
+    expect(names).toContain('wiki_source_capture');
+    expect(names).toContain('wiki_captures_list');
+    expect(names).toContain('wiki_capture_resolve');
   });
 
   it('rejects every mutating tool with code READ_ONLY', async () => {
@@ -138,6 +141,7 @@ describe.skipIf(!hasBuild)('read-only MCP server', () => {
       ['wiki_delete', { path: 'page.md' }],
       ['wiki_revert', { path: 'page.md', revision: 'rev-1' }],
       ['wiki_source_register', { path: 'raw/interview.md' }],
+      ['wiki_capture_resolve', { path: 'raw/inbox/x.md', status: 'ingested' }],
       ['wiki_log_append', { entry: 'should not be written' }],
       ['wiki_space_create', { name: 'forbidden' }],
     ];
@@ -148,6 +152,32 @@ describe.skipIf(!hasBuild)('read-only MCP server', () => {
       expect(result.data.error.code, `${name} should answer READ_ONLY`).toBe('READ_ONLY');
       expect(result.data.error.details.tool).toBe(name);
     }
+  });
+
+  it('accepts a knowledge candidate and shows it in the queue', async () => {
+    const captured = await call('wiki_source_capture', {
+      content: 'Reader fact about ferries and tides.',
+      title: 'Reader fact',
+      project: 'inbox',
+      agent: 'reader-bot',
+      origin: 'chat',
+    });
+    expect(captured.isError).toBe(false);
+    expect(captured.data.capture.status).toBe('captured');
+    expect(captured.data.capture.path).toMatch(/^raw\/inbox\/\d{4}-\d{2}-\d{2}-reader-fact-[0-9a-f]{8}\.md$/);
+    expect(fs.existsSync(spaceFile(...captured.data.capture.path.split('/')))).toBe(true);
+
+    const queue = await call('wiki_captures_list', {});
+    expect(queue.isError).toBe(false);
+    expect(queue.data.status).toBe('pending');
+    expect(queue.data.captures.map((entry: any) => entry.path)).toContain(captured.data.capture.path);
+
+    const sources = await call('wiki_sources_list', {});
+    expect(sources.data.sources.map((entry: any) => entry.path)).toContain(captured.data.capture.path);
+
+    const duplicate = await call('wiki_source_capture', { content: 'Reader fact about ferries and tides.' });
+    expect(duplicate.data.capture.status).toBe('duplicate');
+    expect(duplicate.data.capture.path).toBe(captured.data.capture.path);
   });
 
   it('leaves pages, index.md and log.md byte-for-byte unchanged', () => {

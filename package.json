@@ -1,6 +1,6 @@
 {
   "name": "maus-wiki",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Local-first markdown wiki with an MCP server: raw sources, agent-written pages, revisions, full-text search and lint.",
   "license": "MIT",
   "type": "module",

@@ -169,7 +169,9 @@ rewritten through \`wiki_write\`.
 
 ## Layout
 
-- \`raw/\` — sources. Read-only for agents. Register new files with \`wiki_source_register\`.
+- \`raw/\` — originals. Any agent may send a knowledge candidate with
+  \`wiki_source_capture\`; a file is written once with its sha256 and is never
+  overwritten or deleted. The keeper reads the queue and distributes knowledge.
 - \`wiki/\` — pages. Create and update them with \`wiki_write\` / \`wiki_patch\`.
 - \`index.md\` — generated catalogue. Rebuild with \`wiki_index_rebuild\`.
 - \`log.md\` — append-only operation log.
@@ -198,7 +200,8 @@ inside \`raw/\`, for example \`raw/interview.md\`.
 ## Workflow
 
 1. Read \`index.md\` and search with \`wiki_search\` before writing.
-2. Ingest a source with \`wiki_source_register\`.
+2. Send a new candidate with \`wiki_source_capture\`; the keeper resolves it with
+   \`wiki_capture_resolve\` after placing it in the structure.
 3. Write pages that cite the source in \`sources\`.
 4. Rebuild the catalogue with \`wiki_index_rebuild\`.
 5. Run \`wiki_lint\` and fix broken links and orphans.

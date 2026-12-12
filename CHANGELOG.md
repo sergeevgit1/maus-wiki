@@ -8,6 +8,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `wiki_source_capture`: any agent can submit a knowledge candidate. The tool
+  writes it once into `raw/<project>/<YYYY-MM-DD>-<slug>-<sha8>.md`, registers the
+  sha256 and adds the queue row. Duplicates by sha256 in the space return the
+  existing path and create no second file; an existing raw file is never
+  overwritten or deleted. Content is capped at 5 MB.
+- `wiki_captures_list` (keeper queue: pending, ingested, skipped, all) and
+  `wiki_capture_resolve` (close a row as ingested or skipped with an optional page
+  and note; raw is never touched). The queue lives in a new `captures` table,
+  created automatically with `CREATE TABLE IF NOT EXISTS`.
+- Read-only mode now allows `wiki_source_capture` and `wiki_captures_list`: readers
+  can send candidates while pages and raw stay out of their reach. `wiki_capture_resolve`
+  is blocked with code `READ_ONLY`, like the other eight mutating tools.
+- Generated `AGENTS.md` documents the capture flow instead of calling `raw/` closed
+  to agents.
 - `--read-only` flag and `MAUS_WIKI_READ_ONLY=1`: mutating tools answer with the
   `READ_ONLY` error code and change nothing; reads, search, context and lint keep
   working. `wiki_index_rebuild` still refreshes the SQLite cache but leaves

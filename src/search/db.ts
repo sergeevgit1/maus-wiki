@@ -55,6 +55,23 @@ CREATE TABLE IF NOT EXISTS revisions (
   content TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS revisions_lookup ON revisions (space, path, created);
+CREATE TABLE IF NOT EXISTS captures (
+  space TEXT NOT NULL,
+  path TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
+  title TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  origin TEXT NOT NULL,
+  captured_at TEXT NOT NULL,
+  status TEXT NOT NULL,
+  page_path TEXT,
+  resolved_at TEXT,
+  resolved_by TEXT,
+  note TEXT,
+  PRIMARY KEY (space, path)
+);
+CREATE INDEX IF NOT EXISTS captures_queue ON captures (space, status, captured_at);
+CREATE INDEX IF NOT EXISTS captures_sha ON captures (space, sha256);
 `;
 
 export function dbFile(cfg: WikiConfig): string {

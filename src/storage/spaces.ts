@@ -8,7 +8,7 @@ import { buildAgentsMd, buildLogHeader } from './frontmatter.js';
 import { spacePaths, spacesRoot, validateSpaceName } from './paths.js';
 import { listSpaceNames, rebuildSpaceIndex } from '../search/indexer.js';
 
-const AGENTS_TEMPLATE_VERSION = 1;
+const AGENTS_TEMPLATE_VERSION = 2;
 
 /** Create the skeleton of a space if it is missing. Idempotent. */
 export function ensureSpace(cfg: WikiConfig, space: string): void {

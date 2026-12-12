@@ -18,6 +18,7 @@ import {
   writePage,
 } from './storage/pages.js';
 import { listSources, registerSource, sourceText } from './storage/sources.js';
+import { captureSource, listCaptures, resolveCapture } from './storage/captures.js';
 import { spaceExists, validateSpaceName } from './storage/paths.js';
 import { getSourceRow } from './search/query.js';
 import { NAME, VERSION } from './version.js';
@@ -309,6 +310,79 @@ export function createWikiServer(cfg: WikiConfig): McpServer {
         requireWritable(cfg, 'wiki_source_register');
         const resolved = requireSpace(cfg, space);
         return { space: resolved, source: registerSource(cfg, resolved, path) };
+      }),
+  );
+
+  server.registerTool(
+    'wiki_source_capture',
+    {
+      title: 'Capture a knowledge candidate',
+      description:
+        'Accept a candidate from any agent: write it once into raw/<project>/<date>-<slug>-<sha8>.md and register it as a source. Content is stored byte for byte. The same content anywhere in the space is a duplicate: no second file, the existing path is returned. Existing raw files are never overwritten or deleted. Allowed in read-only mode; the keeper resolves the queue.',
+      inputSchema: {
+        content: z.string().describe('Candidate text, stored as-is. Required and non-empty.'),
+        title: z.string().optional().describe('Short title; also drives the file slug. Default "note".'),
+        project: z
+          .string()
+          .optional()
+          .describe('Project folder under raw/. Latin letters, digits, dash, underscore. Default "inbox".'),
+        agent: z.string().optional().describe('Who sent the candidate.'),
+        origin: z.string().optional().describe('Where it came from: chat, email, file, link.'),
+        space: spaceParam,
+      },
+    },
+    async ({ content, title, project, agent, origin, space }) =>
+      run(async () => {
+        const resolved = requireSpace(cfg, space);
+        return {
+          space: resolved,
+          capture: captureSource(cfg, resolved, { content, title, project, agent, origin }),
+        };
+      }),
+  );
+
+  server.registerTool(
+    'wiki_captures_list',
+    {
+      title: 'List knowledge candidates',
+      description:
+        'The keeper queue. Filter by status: pending (default), ingested, skipped or all. Read-only, allowed in read-only mode.',
+      inputSchema: {
+        status: z.enum(['pending', 'ingested', 'skipped', 'all']).optional(),
+        space: spaceParam,
+      },
+    },
+    async ({ status, space }) =>
+      run(async () => {
+        const resolved = requireSpace(cfg, space);
+        const captures = listCaptures(cfg, resolved, status ?? 'pending');
+        return { space: resolved, status: status ?? 'pending', count: captures.length, captures };
+      }),
+  );
+
+  server.registerTool(
+    'wiki_capture_resolve',
+    {
+      title: 'Resolve a knowledge candidate',
+      description:
+        'Close one queue entry as ingested or skipped, optionally naming the page and a note. Marks the capture only; raw is never touched. Disabled in read-only mode.',
+      inputSchema: {
+        path: z.string().describe('Raw path returned by wiki_source_capture.'),
+        status: z.enum(['ingested', 'skipped']).describe('Resolve as ingested or skipped.'),
+        page: z.string().optional().describe('Wiki page that now carries the knowledge.'),
+        note: z.string().optional().describe('Why skipped, or a short remark.'),
+        agent: z.string().optional().describe('Who resolved the entry.'),
+        space: spaceParam,
+      },
+    },
+    async ({ path, status, page, note, agent, space }) =>
+      run(async () => {
+        requireWritable(cfg, 'wiki_capture_resolve');
+        const resolved = requireSpace(cfg, space);
+        return {
+          space: resolved,
+          capture: resolveCapture(cfg, resolved, path, status, { page, note, by: agent }),
+        };
       }),
   );
 
