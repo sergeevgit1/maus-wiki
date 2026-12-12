@@ -180,6 +180,8 @@ end-to-end test is skipped when `dist/src/index.js` is absent.
   calling agent writes the answer.
 - Contradiction detection is a title-collision heuristic, not semantic analysis.
 - One process per wiki root is assumed. SQLite runs in WAL mode.
+- The per-space size limit (`maxSpaceBytes`) counts written pages plus `raw/` sources;
+  revision history under `.revisions/` does not count toward it.
 
 ## Migration example
 

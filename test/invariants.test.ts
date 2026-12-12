@@ -192,6 +192,17 @@ describe('invariant 8: page size limit', () => {
     expect(error.message).toContain('500');
     expect(fs.existsSync(spacePath(w, 'wiki', 'big.md'))).toBe(false);
   });
+
+  it('counts raw sources toward the space limit', () => {
+    const w = wiki({ maxSpaceBytes: 4000, maxPageBytes: 4000 });
+    writeRaw(w, 'bulk-source.md', 'x'.repeat(3800));
+    const error = errorOf(() =>
+      writePage(w.cfg, 'default', 'page.md', pageContent({ body: 'small body' }), {}),
+    );
+    expect(error.code).toBe('TOO_LARGE');
+    expect(error.message).toContain('4000');
+    expect(fs.existsSync(spacePath(w, 'wiki', 'page.md'))).toBe(false);
+  });
 });
 
 describe('invariant 9: responses never expose host paths', () => {

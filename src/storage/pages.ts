@@ -367,7 +367,7 @@ function checkBaseSha(
 function spaceUsedBytes(cfg: WikiConfig, space: string, excludeFile: string): number {
   const paths = spacePaths(cfg, space);
   let total = 0;
-  const stack = [paths.wiki];
+  const stack = [paths.wiki, paths.raw];
   while (stack.length > 0) {
     const dir = stack.pop()!;
     if (!fs.existsSync(dir)) continue;
