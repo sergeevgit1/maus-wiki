@@ -138,7 +138,9 @@ export function lintToMarkdown(report: LintReport): string {
   }
   if (report.stalePages.length > 0) {
     lines.push('## Stale pages', '');
-    for (const page of report.stalePages) lines.push(`- ${page} (updated ${entryDate(page.updated)})`);
+    for (const page of report.stalePages) {
+      lines.push(`- ${page.page} (updated ${entryDate(page.updated)})`);
+    }
     lines.push('');
   }
   if (report.emptyPages.length > 0) {

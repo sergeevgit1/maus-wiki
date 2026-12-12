@@ -205,6 +205,8 @@ describe('lint', () => {
     const markdown = lintToMarkdown(report);
     expect(markdown).toContain('## Broken links');
     expect(markdown).toContain('wiki/broken.md');
+    expect(markdown).toContain('wiki/stale.md (updated 2020-01-01)');
+    expect(markdown).not.toContain('[object Object]');
   });
 
   it('is clean for a well-formed page linked from another page', () => {
