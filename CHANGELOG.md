@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `agent/` pack: keeper bot instructions (`SOUL.md`), step-by-step install, reference
+  `AGENTS.md` template, MCP config example and `autopush.mjs` for daily push after lint.
+- README section pointing to the agent pack.
+
 ## [0.1.0] — 2026-12-12
 
 ### Added

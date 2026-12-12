@@ -44,6 +44,13 @@ npm run scenario
 
 Expected tail: `PASS` with 17 tools discovered.
 
+## Agent pack
+
+The server alone gives tools; an agent still has to run the wiki. The [`agent/`](agent/)
+folder installs both together: a keeper bot's instructions, a step-by-step install,
+a private data repository and daily push-after-lint. Start with
+[`agent/install.md`](agent/install.md).
+
 ## MCP client configuration
 
 Point your MCP client at the built entry point. Replace the paths with absolute ones.
