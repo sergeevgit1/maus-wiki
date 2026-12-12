@@ -50,22 +50,26 @@ node dist/src/index.js --root <root> --default-space team
 ## 4. Права
 
 В сервере нет ролей, но есть режим чтения. Пишет только хранитель, читают все
-остальные.
+остальные и все могут прислать кандидата в raw.
 
-- Хранитель запускает сервер как обычно и пишет.
+- Хранитель запускает сервер как обычно. Он правит страницы и разбирает очередь.
 - Читатели запускают тот же сервер на той же папке данных с флагом `--read-only`
-  (или `MAUS_WIKI_READ_ONLY=1`). Поиск, чтение, контекст, backlinks, sources,
-  history и линт работают, а семь мутирующих инструментов отвечают кодом
+  (или `MAUS_WIKI_READ_ONLY=1`). Им доступно чтение: поиск, чтение, контекст,
+  backlinks, sources, history, линт, а также приём кандидатов: `wiki_source_capture`
+  и `wiki_captures_list`. Восемь остальных мутирующих инструментов отвечают кодом
   `READ_ONLY` и файлы не трогают: `wiki_write`, `wiki_patch`, `wiki_delete`,
-  `wiki_revert`, `wiki_source_register`, `wiki_log_append`, `wiki_space_create`.
+  `wiki_revert`, `wiki_source_register`, `wiki_capture_resolve`, `wiki_log_append`,
+  `wiki_space_create`.
+- `wiki_source_capture` только дополняет raw: файл создаётся один раз с sha256, не
+  перезаписывается и не удаляется. Повтор с тем же содержимым не создаёт дубль.
 - `wiki_index_rebuild` в режиме чтения пересобирает только кэш поиска, `index.md`
   и `log.md` не переписывает.
 - Read-only сервер не создаёт пространство при старте: неверный root даст
   `NOT_FOUND`, а не пустую вики.
 
 Пример конфига с двумя блоками, хранитель и читатель, — `mcp-config.example.json`.
-Проверка: у читателя `wiki_write` отвечает `READ_ONLY`, а `wiki_search` находит
-страницу.
+Проверка: у читателя `wiki_write` отвечает `READ_ONLY`, `wiki_source_capture`
+создаёт кандидата, а `wiki_search` находит страницу.
 
 Внутри сервера защита такая: `raw/` только на чтение, `index.md`, `log.md` и `AGENTS.md`
 генерируются, страницы правятся только инструментами, каждая правка даёт ревизию,
