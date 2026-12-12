@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { pathToFileURL } from 'node:url';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { DEFAULTS, loadConfig, type ConfigInput } from './config.js';
+import { DEFAULTS, loadConfig, parseBoolean, type ConfigInput } from './config.js';
 import { createWikiServer } from './tools.js';
 import { ensureDefaultSpace } from './storage/spaces.js';
 import { getDb } from './search/db.js';
@@ -43,6 +43,9 @@ export function parseArgs(argv: string[]): CliOptions {
       case '--stale-days':
         options.staleDays = Number(value());
         break;
+      case '--read-only':
+        options.readOnly = inline === undefined ? true : parseBoolean(inline, flag);
+        break;
       case '--help':
       case '-h':
         options.help = true;
@@ -69,6 +72,8 @@ Options:
       --max-page-bytes <n>    Per-page limit (default: ${DEFAULTS.maxPageBytes})
       --max-space-bytes <n>   Per-space limit (default: ${DEFAULTS.maxSpaceBytes})
       --stale-days <n>        Lint stale-page threshold in days (default: ${DEFAULTS.staleDays})
+      --read-only             Reject every write with code READ_ONLY
+                              (or set MAUS_WIKI_READ_ONLY=1)
   -h, --help                  Show this help
   -v, --version               Print the version
 
@@ -86,12 +91,18 @@ async function main(): Promise<void> {
     return;
   }
   const cfg = loadConfig(options);
-  ensureDefaultSpace(cfg);
+  // A read-only server must not create a space on startup: a wrong root has to
+  // show up as a NOT_FOUND tool error, not as a fresh empty wiki on disk.
+  if (!cfg.readOnly) {
+    ensureDefaultSpace(cfg);
+  }
   getDb(cfg);
   const server = createWikiServer(cfg);
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  process.stderr.write(`[${NAME}] ${VERSION} ready, root: ${cfg.root}\n`);
+  process.stderr.write(
+    `[${NAME}] ${VERSION} ready, root: ${cfg.root}${cfg.readOnly ? ', mode: read-only' : ''}\n`,
+  );
 }
 
 const isEntryPoint = () => {

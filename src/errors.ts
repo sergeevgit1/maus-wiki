@@ -10,7 +10,8 @@ export type WikiErrorCode =
   | 'RESERVED'
   | 'TOO_LARGE'
   | 'PATCH_AMBIGUOUS'
-  | 'SEARCH_FAILED';
+  | 'SEARCH_FAILED'
+  | 'READ_ONLY';
 
 /**
  * Errors that are safe to show to an MCP client. Messages never contain

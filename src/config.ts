@@ -7,6 +7,8 @@ export interface WikiConfig {
   maxPageBytes: number;
   maxSpaceBytes: number;
   staleDays: number;
+  /** Reject every tool that would change files or revisions. */
+  readOnly: boolean;
 }
 
 export interface ConfigInput {
@@ -15,6 +17,7 @@ export interface ConfigInput {
   maxPageBytes?: number;
   maxSpaceBytes?: number;
   staleDays?: number;
+  readOnly?: boolean;
 }
 
 export const DEFAULTS = {
@@ -35,7 +38,20 @@ export function loadConfig(input: ConfigInput = {}): WikiConfig {
     maxPageBytes,
     maxSpaceBytes,
     staleDays,
+    readOnly:
+      input.readOnly ??
+      (process.env.MAUS_WIKI_READ_ONLY === undefined
+        ? false
+        : parseBoolean(process.env.MAUS_WIKI_READ_ONLY, 'MAUS_WIKI_READ_ONLY')),
   };
+}
+
+/** Accepts the usual spellings of a boolean flag; anything else is an error. */
+export function parseBoolean(value: string, name: string): boolean {
+  const normalized = value.trim().toLowerCase();
+  if (['1', 'true', 'yes', 'on'].includes(normalized)) return true;
+  if (['0', 'false', 'no', 'off'].includes(normalized)) return false;
+  throw new Error(`${name} must be one of 1/true/yes/on or 0/false/no/off`);
 }
 
 function positiveInt(value: number | undefined, fallback: number, name: string): number {

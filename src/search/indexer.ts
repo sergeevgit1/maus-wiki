@@ -46,7 +46,11 @@ function walkFiles(dir: string, options: { includeHidden?: boolean } = {}): stri
   return out.sort();
 }
 
-export function rebuildSpaceIndex(cfg: WikiConfig, space: string): RebuildResult {
+export function rebuildSpaceIndex(
+  cfg: WikiConfig,
+  space: string,
+  options: { writeIndex?: boolean } = {},
+): RebuildResult {
   const paths = spacePaths(cfg, space);
   if (!fs.existsSync(paths.dir)) {
     throw new WikiError('NOT_FOUND', `space "${space}" does not exist`, { space });
@@ -202,7 +206,9 @@ export function rebuildSpaceIndex(cfg: WikiConfig, space: string): RebuildResult
   });
   transaction();
 
-  atomicWriteFile(paths.index, buildIndexMd(space, pages), cfg.maxSpaceBytes);
+  if (options.writeIndex !== false) {
+    atomicWriteFile(paths.index, buildIndexMd(space, pages), cfg.maxSpaceBytes);
+  }
 
   return {
     space,
@@ -223,6 +229,9 @@ export function listSpaceNames(cfg: WikiConfig): string[] {
     .sort();
 }
 
-export function rebuildAll(cfg: WikiConfig): RebuildResult[] {
-  return listSpaceNames(cfg).map((space) => rebuildSpaceIndex(cfg, space));
+export function rebuildAll(
+  cfg: WikiConfig,
+  options: { writeIndex?: boolean } = {},
+): RebuildResult[] {
+  return listSpaceNames(cfg).map((space) => rebuildSpaceIndex(cfg, space, options));
 }

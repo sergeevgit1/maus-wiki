@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `--read-only` flag and `MAUS_WIKI_READ_ONLY=1`: mutating tools answer with the
+  `READ_ONLY` error code and change nothing; reads, search, context and lint keep
+  working. `wiki_index_rebuild` still refreshes the SQLite cache but leaves
+  `index.md` and `log.md` untouched, and a read-only server never creates a space
+  on startup.
 - `agent/` pack: keeper bot instructions (`SOUL.md`), step-by-step install, reference
   `AGENTS.md` template, MCP config example and `autopush.mjs` for daily push after lint.
 - README section pointing to the agent pack.

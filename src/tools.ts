@@ -47,10 +47,14 @@ export function createWikiServer(cfg: WikiConfig): McpServer {
     {
       title: 'Create a wiki space',
       description:
-        'Create a space with raw/, wiki/, index.md, log.md and AGENTS.md. Errors if it already exists.',
+        'Create a space with raw/, wiki/, index.md, log.md and AGENTS.md. Errors if it already exists. Disabled in read-only mode.',
       inputSchema: { name: z.string().describe('Space name: letters, digits, dash, underscore.') },
     },
-    async ({ name }) => run(async () => ({ space: createSpace(cfg, name) })),
+    async ({ name }) =>
+      run(async () => {
+        requireWritable(cfg, 'wiki_space_create');
+        return { space: createSpace(cfg, name) };
+      }),
   );
 
   server.registerTool(
@@ -110,7 +114,7 @@ export function createWikiServer(cfg: WikiConfig): McpServer {
     {
       title: 'Write a page',
       description:
-        'Create or replace a page. Updating an existing page requires base_sha (the sha returned by wiki_read). Rejects writes to raw/, index.md and AGENTS.md, path escapes and oversized pages.',
+        'Create or replace a page. Updating an existing page requires base_sha (the sha returned by wiki_read). Rejects writes to raw/, index.md and AGENTS.md, path escapes and oversized pages. Disabled in read-only mode.',
       inputSchema: {
         path: z.string().describe('Page path: "topic.md" or "wiki/topic.md".'),
         content: z.string().describe('Full Markdown with YAML frontmatter.'),
@@ -122,6 +126,7 @@ export function createWikiServer(cfg: WikiConfig): McpServer {
     },
     async ({ path, content, base_sha, summary, author, space }) =>
       run(async () => {
+        requireWritable(cfg, 'wiki_write');
         const resolved = requireSpace(cfg, space);
         return {
           space: resolved,
@@ -139,7 +144,7 @@ export function createWikiServer(cfg: WikiConfig): McpServer {
     {
       title: 'Patch a page',
       description:
-        'Replace old_text with new_text in a page. Requires base_sha; use replace_all when the text occurs more than once.',
+        'Replace old_text with new_text in a page. Requires base_sha; use replace_all when the text occurs more than once. Disabled in read-only mode.',
       inputSchema: {
         path: z.string(),
         old_text: z.string(),
@@ -153,6 +158,7 @@ export function createWikiServer(cfg: WikiConfig): McpServer {
     },
     async ({ path, old_text, new_text, base_sha, replace_all, summary, author, space }) =>
       run(async () => {
+        requireWritable(cfg, 'wiki_patch');
         const resolved = requireSpace(cfg, space);
         return {
           space: resolved,
@@ -171,7 +177,7 @@ export function createWikiServer(cfg: WikiConfig): McpServer {
     {
       title: 'Delete a page',
       description:
-        'Soft-delete a page into wiki/.trash/ with a revision. The file is never removed from history.',
+        'Soft-delete a page into wiki/.trash/ with a revision. The file is never removed from history. Disabled in read-only mode.',
       inputSchema: {
         path: z.string(),
         base_sha: z.string().optional(),
@@ -182,6 +188,7 @@ export function createWikiServer(cfg: WikiConfig): McpServer {
     },
     async ({ path, base_sha, summary, author, space }) =>
       run(async () => {
+        requireWritable(cfg, 'wiki_delete');
         const resolved = requireSpace(cfg, space);
         return { space: resolved, ...deletePage(cfg, resolved, path, { baseSha: base_sha, summary, author }) };
       }),
@@ -234,7 +241,7 @@ export function createWikiServer(cfg: WikiConfig): McpServer {
     {
       title: 'Revert a page',
       description:
-        'Restore a page to a previous revision. Creates a new revision; history is never deleted.',
+        'Restore a page to a previous revision. Creates a new revision; history is never deleted. Disabled in read-only mode.',
       inputSchema: {
         path: z.string(),
         revision: z.string(),
@@ -245,6 +252,7 @@ export function createWikiServer(cfg: WikiConfig): McpServer {
     },
     async ({ path, revision, summary, author, space }) =>
       run(async () => {
+        requireWritable(cfg, 'wiki_revert');
         const resolved = requireSpace(cfg, space);
         return {
           space: resolved,
@@ -293,11 +301,12 @@ export function createWikiServer(cfg: WikiConfig): McpServer {
     {
       title: 'Register a raw source',
       description:
-        'Hash and register a file already placed in raw/. The tool never creates or modifies the source file.',
+        'Hash and register a file already placed in raw/. The tool never creates or modifies the source file. Disabled in read-only mode.',
       inputSchema: { path: z.string(), space: spaceParam },
     },
     async ({ path, space }) =>
       run(async () => {
+        requireWritable(cfg, 'wiki_source_register');
         const resolved = requireSpace(cfg, space);
         return { space: resolved, source: registerSource(cfg, resolved, path) };
       }),
@@ -308,11 +317,23 @@ export function createWikiServer(cfg: WikiConfig): McpServer {
     {
       title: 'Rebuild the index',
       description:
-        'Rebuild index.md and the SQLite cache from files. Use after manual edits or if the cache is lost.',
+        'Rebuild index.md and the SQLite cache from files. Use after manual edits or if the cache is lost. In read-only mode only the search cache is rebuilt; index.md and log.md are left untouched.',
       inputSchema: { space: spaceParam },
     },
     async ({ space }) =>
       run(async () => {
+        if (cfg.readOnly) {
+          if (space) {
+            const resolved = requireSpace(cfg, space);
+            const result = rebuildSpaceIndex(cfg, resolved, { writeIndex: false });
+            return { read_only: true, index_md_written: false, spaces: [result] };
+          }
+          return {
+            read_only: true,
+            index_md_written: false,
+            spaces: rebuildAll(cfg, { writeIndex: false }),
+          };
+        }
         if (space) {
           const resolved = requireSpace(cfg, space);
           const result = rebuildSpaceIndex(cfg, resolved);
@@ -342,7 +363,7 @@ export function createWikiServer(cfg: WikiConfig): McpServer {
     async ({ space, include_markdown }) =>
       run(async () => {
         const resolved = requireSpace(cfg, space);
-        rebuildSpaceIndex(cfg, resolved);
+        rebuildSpaceIndex(cfg, resolved, { writeIndex: !cfg.readOnly });
         const report = lintSpace(cfg, resolved);
         return {
           space: resolved,
@@ -356,7 +377,7 @@ export function createWikiServer(cfg: WikiConfig): McpServer {
     'wiki_log_append',
     {
       title: 'Append to the log',
-      description: 'Append one entry to log.md.',
+      description: 'Append one entry to log.md. Disabled in read-only mode.',
       inputSchema: {
         entry: z.string().describe('What happened.'),
         operation: z.string().optional().describe('Operation name, default "note".'),
@@ -367,6 +388,7 @@ export function createWikiServer(cfg: WikiConfig): McpServer {
     },
     async ({ entry, operation, path, author, space }) =>
       run(async () => {
+        requireWritable(cfg, 'wiki_log_append');
         const resolved = requireSpace(cfg, space);
         appendLog(cfg, resolved, {
           operation: operation ?? 'note',
@@ -479,5 +501,13 @@ function requireSpace(cfg: WikiConfig, space: string | undefined): string {
     throw new WikiError('NOT_FOUND', `space "${resolved}" does not exist`, { space: resolved });
   }
   return resolved;
+}
+
+function requireWritable(cfg: WikiConfig, tool: string): void {
+  if (!cfg.readOnly) return;
+  throw new WikiError('READ_ONLY', `"${tool}" is disabled: this server runs in read-only mode`, {
+    tool,
+    hint: 'Change the wiki with a server that has read-only mode off.',
+  });
 }
 

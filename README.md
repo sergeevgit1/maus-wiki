@@ -81,6 +81,7 @@ Options:
 | `--max-page-bytes <n>` | Maximum size of one page | `1048576` |
 | `--max-space-bytes <n>` | Maximum total size of a space | `67108864` |
 | `--stale-days <n>` | Lint threshold for stale pages | `180` |
+| `--read-only` | Reject every write with error code `READ_ONLY` (also `MAUS_WIKI_READ_ONLY=1`) | off |
 | `--version`, `--help` | Print version or help | |
 
 ## Tools (17)
@@ -111,6 +112,42 @@ paths, for example `"cited_by": ["wiki/ferry.md", "wiki/pricing.md"]`.
 `wiki_search` returns `{ space, query, searched_raw, hits }`. `searched_raw` is
 `false` unless `include_raw: true`, so a keeper can see that `raw/` was not
 searched.
+
+## Read-only mode
+
+`--read-only` (or `MAUS_WIKI_READ_ONLY=1`) turns the same server into a reader:
+search, reads, context, backlinks, sources, history and lint keep working, and
+nothing on disk is changed. This is how a keeper gives the base to the rest of
+the team without giving them the pen.
+
+Blocked tools answer `isError: true` with code `READ_ONLY` and the tool name in
+`details`, and never touch files: `wiki_write`, `wiki_patch`, `wiki_delete`,
+`wiki_revert`, `wiki_source_register`, `wiki_log_append`, `wiki_space_create`.
+
+`wiki_index_rebuild` is the one exception: it rebuilds the SQLite search cache
+(so a cold reader can still search) but does not rewrite `index.md` and does not
+append to `log.md`; its response says `read_only: true` and
+`index_md_written: false`. `wiki_lint` works the same way and does not rewrite
+`index.md`.
+
+A read-only server also never creates a space on startup, so pointing it at the
+wrong root shows up as a `NOT_FOUND` error instead of a new empty wiki.
+
+```json
+{
+  "mcpServers": {
+    "maus-wiki": {
+      "command": "node",
+      "args": [
+        "/opt/maus-wiki/dist/src/index.js",
+        "--root",
+        "/var/lib/maus-wiki",
+        "--read-only"
+      ]
+    }
+  }
+}
+```
 
 ## Page schema
 
