@@ -1,0 +1,195 @@
+# maus-wiki
+
+A local-first Markdown wiki served over the [Model Context Protocol](https://modelcontextprotocol.io).
+It is a small, dependency-light reimplementation of the LLM Wiki idea: sources live in
+`raw/`, an agent writes pages in `wiki/`, every write is versioned, and SQLite FTS5
+provides real full-text search.
+
+- **Files are the source of truth.** `raw/` is read-only for agents. `wiki/` is written
+  through tools only. `index.md`, `log.md` and `AGENTS.md` are generated files.
+- **Optimistic concurrency.** Updating a page requires its current `sha`; a stale
+  `base_sha` is rejected with the current hash in the error.
+- **Safe writes.** Path containment, symlink rejection, atomic temp-file + rename,
+  per-page and per-space size limits.
+- **History.** Every write, patch, delete and revert creates a revision stored both in
+  SQLite and as a JSON file under `.revisions/`. `wiki_revert` never erases history.
+- **Search.** SQLite FTS5 with bm25 ranking and snippets, plus source-path search and
+  optional raw-source search. Rebuildable from files with `wiki_index_rebuild`.
+- **Lint.** Broken links, orphans, empty pages, duplicate titles, pages without a
+  source, stale pages and contradiction candidates.
+
+## Quick start
+
+Requires **Node.js 24** (Node 22.5+ works; `node:sqlite` is not used, this project uses
+`better-sqlite3`, which ships prebuilt binaries).
+
+```bash
+npm ci
+npm run build
+node dist/src/index.js --root ./data
+```
+
+The process speaks MCP over stdio and prints its log lines to stderr. On first start it
+creates `./data/spaces/default/` with `raw/`, `wiki/`, `index.md`, `log.md` and
+`AGENTS.md`.
+
+Run the bundled end-to-end scenario:
+
+```bash
+npm run build
+npm run scenario
+```
+
+Expected tail: `PASS` with 17 tools discovered.
+
+## MCP client configuration
+
+Point your MCP client at the built entry point. Replace the paths with absolute ones.
+
+```json
+{
+  "mcpServers": {
+    "maus-wiki": {
+      "command": "node",
+      "args": [
+        "/opt/maus-wiki/dist/src/index.js",
+        "--root",
+        "/var/lib/maus-wiki"
+      ]
+    }
+  }
+}
+```
+
+The same JSON is in [`examples/mcp-config.json`](examples/mcp-config.json).
+
+Options:
+
+| Flag | Meaning | Default |
+| --- | --- | --- |
+| `--root <dir>` | Wiki root containing `spaces/` and the SQLite cache | `$MAUS_WIKI_ROOT` or `./data` |
+| `--default-space <name>` | Space used when a tool call omits `space` | `default` |
+| `--max-page-bytes <n>` | Maximum size of one page | `1048576` |
+| `--max-space-bytes <n>` | Maximum total size of a space | `67108864` |
+| `--stale-days <n>` | Lint threshold for stale pages | `180` |
+| `--version`, `--help` | Print version or help | |
+
+## Tools (17)
+
+| Tool | Purpose |
+| --- | --- |
+| `wiki_spaces_list` | List spaces with page counts, source counts and bytes. |
+| `wiki_space_create` | Create a space with `raw/`, `wiki/`, `index.md`, `log.md`, `AGENTS.md`. |
+| `wiki_search` | FTS5 search over titles, descriptions, tags, bodies and source paths; optional raw text. |
+| `wiki_read` | Page, frontmatter, sha, backlinks and source records. |
+| `wiki_write` | Create or replace a page. `base_sha` required on update. |
+| `wiki_patch` | Replace `old_text` with `new_text`; `replace_all` for ambiguous matches. |
+| `wiki_delete` | Soft delete into `wiki/.trash/` with a revision. |
+| `wiki_history` | Revision list for a page, newest first. |
+| `wiki_revision_get` | Full content of one revision. |
+| `wiki_revert` | Restore a revision as a new revision. |
+| `wiki_backlinks` | Pages linking to a page (`[text](path.md)` and `[[path]]`). |
+| `wiki_sources_list` | Files in `raw/` with sha256, size, registration and citation status. |
+| `wiki_source_register` | Hash and register an existing file in `raw/` (never modifies it). |
+| `wiki_index_rebuild` | Rebuild `index.md` and the SQLite cache from files. |
+| `wiki_lint` | JSON + Markdown lint report. |
+| `wiki_log_append` | Append an entry to `log.md`. |
+| `wiki_context` | Budgeted page bodies and raw excerpts for answering a question (search only, no generation). |
+
+## Page schema
+
+Every page starts with YAML frontmatter. `space`, `created` and `updated` are filled
+automatically; the rest must be present. Validation errors name the exact field.
+
+```markdown
+---
+title: "Ferry booking flow"
+description: "How a booking is created, confirmed and cancelled."
+tags: [product, flow]
+space: default
+created: "2026-01-01T00:00:00.000Z"
+updated: "2026-01-02T00:00:00.000Z"
+sources: [raw/spec.md, raw/interview.txt]
+status: active
+owner: "agent"
+---
+
+# Ferry booking flow
+
+Body text. Cite sources in `sources` so `wiki_lint` stops flagging the page.
+```
+
+`status` is `draft`, `active` or `stale`. See [`docs/page-schema.md`](docs/page-schema.md).
+
+## Layout on disk
+
+```
+<root>/
+  .maus-wiki/index.sqlite      # rebuildable cache: pages, FTS, sources, revisions
+  spaces/
+    default/
+      raw/                     # sources, read-only for agents
+      wiki/                    # pages
+        .trash/                # soft-deleted pages
+      .revisions/              # one JSON file per revision
+      index.md                 # generated catalogue
+      log.md                   # append-only journal
+      AGENTS.md                # generated rules for agents
+```
+
+`spaces/<name>` is the isolation boundary. All tool paths are relative to it; absolute
+paths, `..` segments, hidden segments and symlinks are rejected.
+
+## Invariants enforced by tests
+
+1. `raw/**` cannot be written, patched or deleted through page tools.
+2. Paths cannot escape the space (`..`, absolute paths, symlinks).
+3. Writes are atomic: temp file in the same directory, `fsync`, then `rename`.
+4. Every write creates a revision (SQLite + JSON) and a `log.md` entry.
+5. Updates require a matching `base_sha`; the error returns the current sha.
+6. `index.md`, `AGENTS.md` and `log.md` cannot be overwritten via `wiki_write`.
+7. Search finds body words and cited source paths; deleting the cache and calling
+   `wiki_index_rebuild` restores it from files.
+8. Per-page and per-space size limits produce a clear error.
+9. Tool errors never expose the host root path.
+
+## Development
+
+`.npmrc` sets `ignore-scripts=true` on purpose: `better-sqlite3` 13 ships
+prebuilt binaries for common platforms, and npm would otherwise try `node-gyp rebuild`
+and require Python. If your platform has no prebuild, remove that line and install build
+tools, then run `npm rebuild better-sqlite3`.
+
+```bash
+npm ci --include=dev     # if npm is configured with omit=dev / NODE_ENV=production
+npm run typecheck
+npm run build
+npm test                 # 29 tests: unit invariants + MCP stdio end-to-end
+npm run scenario         # human-readable scenario against the built server
+```
+
+The unit tests import `src/` directly, so `npm test` works without a build. The MCP
+end-to-end test is skipped when `dist/src/index.js` is absent.
+
+## Security and limits
+
+- The server is local and unauthenticated. Expose it only to a trusted MCP client.
+- `raw/` is read-only through the tools, but nothing stops a local process from editing
+  files on disk; call `wiki_index_rebuild` afterwards.
+- Search is lexical (FTS5), not embedding-based. `wiki_context` is retrieval only; the
+  calling agent writes the answer.
+- Contradiction detection is a title-collision heuristic, not semantic analysis.
+- One process per wiki root is assumed. SQLite runs in WAL mode.
+
+## Migration example
+
+1. Copy existing Markdown or text sources into `<root>/spaces/<space>/raw/`.
+2. Start the server and call `wiki_source_register` for each file.
+3. Have the agent write pages in `wiki/` citing `raw/...` in `sources`.
+4. Call `wiki_index_rebuild`, then `wiki_search` and `wiki_lint`.
+
+The repository contains only code and synthetic examples; no personal data.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

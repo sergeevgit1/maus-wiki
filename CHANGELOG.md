@@ -1,0 +1,33 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [0.1.0] — 2026-12-12
+
+### Added
+
+- MCP stdio server with 17 tools for a local Markdown wiki.
+- Spaces under `spaces/<name>` with `raw/` read-only, `wiki/` writable, generated
+  `index.md`, `log.md` and `AGENTS.md`.
+- YAML frontmatter schema with field-level validation.
+- Atomic writes, path containment, symlink rejection, page and space size limits.
+- Optimistic concurrency via `base_sha`, with the current sha in conflict errors.
+- Revisions stored in SQLite and as JSON files; history, revision read and revert.
+- Soft delete into `wiki/.trash/`.
+- SQLite FTS5 search with bm25, snippets, prefix queries, source-path matching and
+  optional raw-source search; rebuildable cache.
+- Lint for broken links, orphans, empty pages, duplicate titles, pages without a
+  source, stale pages and contradiction candidates.
+- Backlinks for Markdown links and `[[wikilinks]]`.
+- `wiki_context` retrieval with a character budget.
+- Tests for nine invariants, an MCP stdio end-to-end test and a runnable scenario.
+- GitHub Actions CI on Node 22 and 24, Dockerfile, MCP config example.
+
+### Known limitations
+
+- stdio transport only; no HTTP transport yet.
+- Lexical search only; no embeddings.
+- Single-process SQLite; no cross-process locking.
+- No authentication; intended for a trusted local MCP client.
