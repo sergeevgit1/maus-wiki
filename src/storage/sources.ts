@@ -15,7 +15,17 @@ interface SourceDbRow {
   parsed_at: string | null;
 }
 
-export function listSources(cfg: WikiConfig, space: string): SourceRecord[] {
+interface PageSourcesRow {
+  path: string;
+  sources: string;
+}
+
+export interface ListedSource extends SourceRecord {
+  /** Wiki page paths that list this source in their frontmatter `sources`. */
+  citedBy: string[];
+}
+
+export function listSources(cfg: WikiConfig, space: string): ListedSource[] {
   const paths = spacePaths(cfg, space);
   if (!fs.existsSync(paths.dir)) {
     throw new WikiError('NOT_FOUND', `space "${space}" does not exist`, { space });
@@ -26,6 +36,26 @@ export function listSources(cfg: WikiConfig, space: string): SourceRecord[] {
     .prepare('SELECT path, sha256, size, registered_at, parsed_at FROM sources WHERE space = ?')
     .all(space) as SourceDbRow[]) {
     known.set(row.path, row);
+  }
+  // Citations come from the page index, so this stays a single light query
+  // instead of re-reading every page's frontmatter.
+  const citedBy = new Map<string, string[]>();
+  for (const row of db
+    .prepare('SELECT path, sources FROM pages WHERE space = ?')
+    .all(space) as PageSourcesRow[]) {
+    let refs: unknown;
+    try {
+      refs = JSON.parse(row.sources);
+    } catch {
+      continue;
+    }
+    if (!Array.isArray(refs)) continue;
+    for (const ref of refs) {
+      if (typeof ref !== 'string') continue;
+      const pages = citedBy.get(ref) ?? [];
+      pages.push(row.path);
+      citedBy.set(ref, pages);
+    }
   }
   const files: string[] = [];
   const stack = [paths.raw];
@@ -54,6 +84,7 @@ export function listSources(cfg: WikiConfig, space: string): SourceRecord[] {
         size: buffer.byteLength,
         registeredAt: row?.registered_at ?? null,
         parsedAt: row?.parsed_at ?? null,
+        citedBy: [...(citedBy.get(rel) ?? [])].sort(),
       };
     })
     .sort((a, b) => a.path.localeCompare(b.path));

@@ -270,13 +270,20 @@ export function createWikiServer(cfg: WikiConfig): McpServer {
     'wiki_sources_list',
     {
       title: 'List raw sources',
-      description: 'List files in raw/ with sha256, size, registration time and whether a page cites them.',
+      description:
+        'List files in raw/ with sha256, size, registration time, parsed time and citation status. cited_by lists the wiki pages (frontmatter sources) that cite each source.',
       inputSchema: { space: spaceParam },
     },
     async ({ space }) =>
       run(async () => {
         const resolved = requireSpace(cfg, space);
-        return { space: resolved, sources: listSources(cfg, resolved) };
+        return {
+          space: resolved,
+          sources: listSources(cfg, resolved).map(({ citedBy, ...source }) => ({
+            ...source,
+            cited_by: citedBy,
+          })),
+        };
       }),
   );
 

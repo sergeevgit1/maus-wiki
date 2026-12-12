@@ -47,6 +47,20 @@ describe('pages', () => {
     expect(sources[0]?.parsedAt).not.toBeNull();
   });
 
+  it('lists which pages cite each raw source', () => {
+    const w = wiki();
+    writeRaw(w, 'interview.md', 'interview text');
+    writeRaw(w, 'orphan.txt', 'nothing cites this');
+    writePage(w.cfg, 'default', 'a.md', pageContent({ title: 'A', sources: ['raw/interview.md'] }), {});
+    writePage(w.cfg, 'default', 'b.md', pageContent({ title: 'B', sources: ['raw/interview.md'] }), {});
+    const sources = listSources(w.cfg, 'default');
+    expect(sources.find((entry) => entry.path === 'raw/interview.md')?.citedBy).toEqual([
+      'wiki/a.md',
+      'wiki/b.md',
+    ]);
+    expect(sources.find((entry) => entry.path === 'raw/orphan.txt')?.citedBy).toEqual([]);
+  });
+
   it('keeps created and refreshes updated on write', () => {
     const w = wiki();
     const first = writePage(w.cfg, 'default', 'meta.md', pageContent({ created: '2025-05-05T00:00:00.000Z' }), {});

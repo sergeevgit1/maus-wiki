@@ -89,12 +89,15 @@ Options:
 | `wiki_revision_get` | Full content of one revision. |
 | `wiki_revert` | Restore a revision as a new revision. |
 | `wiki_backlinks` | Pages linking to a page (`[text](path.md)` and `[[path]]`). |
-| `wiki_sources_list` | Files in `raw/` with sha256, size, registration and citation status. |
+| `wiki_sources_list` | Files in `raw/` with sha256, size, registration and `cited_by` (the pages that cite each source). |
 | `wiki_source_register` | Hash and register an existing file in `raw/` (never modifies it). |
 | `wiki_index_rebuild` | Rebuild `index.md` and the SQLite cache from files. |
 | `wiki_lint` | JSON + Markdown lint report. |
 | `wiki_log_append` | Append an entry to `log.md`. |
 | `wiki_context` | Budgeted page bodies and raw excerpts for answering a question (search only, no generation). |
+
+`wiki_sources_list` returns each source with a `cited_by` array of wiki page
+paths, for example `"cited_by": ["wiki/ferry.md", "wiki/pricing.md"]`.
 
 ## Page schema
 
