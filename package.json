@@ -1,0 +1,49 @@
+{
+  "name": "maus-wiki",
+  "version": "0.1.0",
+  "description": "Local-first markdown wiki with an MCP server: raw sources, agent-written pages, revisions, full-text search and lint.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "maus-wiki": "dist/src/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "scenario": "node dist/scripts/scenario.js",
+    "start": "node dist/src/index.js",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "keywords": [
+    "mcp",
+    "wiki",
+    "markdown",
+    "llm",
+    "knowledge-base",
+    "sqlite",
+    "fts5"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "better-sqlite3": "^13.2.0",
+    "yaml": "^2.8.1",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
